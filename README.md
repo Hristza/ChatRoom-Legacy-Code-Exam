@@ -1,39 +1,36 @@
-# ChatRoom Legacy Code Exam
+# ChatRoom
 
-Starter project for a Software Engineering exam on maintaining legacy code.
-The source is taken from the supplied SoftUni exam skeleton. This repository
-contains the starting point, not a completed solution.
+An ASP.NET Core chat application: registration, login, chat rooms, room
+membership and messages. This is my solution of the
+[ChatRoom Legacy Code Exam](docs/05.Working-with-Legacy-Code-Exam.docx).
 
-Read the [exam instructions](docs/05.Working-with-Legacy-Code-Exam.docx).
+- **Name:** Hristofor Georgiev
+- **Class:** TODO
 
-## Get your own working copy
+## Requirements
 
-1. Fork [this repository](https://github.com/Nik-Sun/ChatRoom-Legacy-Code-Exam)
-   to your GitHub account.
-2. Clone your fork to your computer and open `ChatRoom.sln`.
-3. Keep your changes in your own repository and submit its GitHub URL.
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0)
+- SQL Server Express LocalDB (installed with Visual Studio), or any other SQL
+  Server instance. Only the web application needs it, the tests do not.
 
-## Starting point and environment
+## Database setup
 
-- The five projects currently target **.NET 6**. Upgrading all of them to
-  **.NET 10 LTS** is part of the exam and has not been done for you.
-- Install the .NET 10 SDK and an IDE that supports it, or use the .NET CLI.
-- The web application uses SQL Server. Its default connection string targets
-  SQL Server Express LocalDB on Windows; configure a local SQL Server instance
-  if you use a different environment.
-- Tests have an Entity Framework Core InMemory setup in
-  `ChatRoom.Tests.Common`. They must not require a running SQL Server instance.
-- Service interfaces, service implementations and test bodies are incomplete.
-  Some service files refer to model namespaces that are not yet present.
-  Completing the model organization, project references and namespaces is
-  part of extracting the service layer.
-- The initial Entity Framework Core package versions are inconsistent between
-  projects. Align compatible versions during the upgrade.
-- Make database operations asynchronous where appropriate and complete the
-  room-owner functionality for adding and removing members.
+The default connection string in `ChatRoom.WebApp/appsettings.json` uses
+LocalDB, so on Windows there is nothing to configure. The database is created
+and seeded the first time the application starts.
 
-After completing the required upgrade and project changes, verify from the
-solution directory:
+To use another SQL Server, set the connection string outside the repository:
+
+```text
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "<connection string>" --project ChatRoom.WebApp
+```
+
+Since Entity Framework Core 7 connections are encrypted by default. A local
+server without a trusted certificate also needs `TrustServerCertificate=True`.
+
+## Run and test
+
+From the solution directory:
 
 ```text
 dotnet restore ChatRoom.sln
@@ -42,34 +39,76 @@ dotnet test ChatRoom.sln
 dotnet run --project ChatRoom.WebApp
 ```
 
-Use the development URL printed by the application. The supplied launch
-profile uses `https://localhost:13369` and `http://localhost:13370`.
+The application listens on <https://localhost:13369> and
+<http://localhost:13370>.
 
-## Application overview
+Demonstration accounts (the password is the same as the username): `guest`,
+`guest2` and `maria`.
 
-ChatRoom provides registration, login, chat rooms, room membership and messages.
-The existing controllers contain database operations and business logic that
-must be extracted into services. The exam also requires completing room-owner
-actions for adding and removing members.
+## Projects
 
-The supplied seed contains these demonstration accounts, with the username
-also used as the password:
-
-| Username | Password |
+| Project | Contents |
 | --- | --- |
-| guest | guest |
-| guest2 | guest2 |
-| maria | maria |
+| `ChatRoom.Data` | Entities, `ApplicationDbContext` and seed data |
+| `ChatRoom.Services` | Service interfaces, implementations and their models |
+| `ChatRoom.WebApp` | Controllers, form models, views and Identity pages |
+| `ChatRoom.Tests.Common` | In-memory test database |
+| `ChatRoom.Tests` | Service and controller tests |
 
-## Submission
+## Changes
 
-Submit the URL of your own GitHub repository containing the complete solution,
-implemented tests and updated README. Include your name and class, required
-SDK version, local database setup, run/test instructions and a short description
-of your changes in the README. Ensure the teacher can access the repository.
+### Upgrade to .NET 10
 
-Do not commit build outputs, IDE caches, database files or personal credentials.
-Passing empty test methods does not meet the testing requirement.
+All five projects target `net10.0`.
+
+| Package | Before | After |
+| --- | --- | --- |
+| Entity Framework Core, SqlServer, Tools | 6.0.11 | 10.0.16 |
+| Entity Framework Core InMemory | 7.0.0 | 10.0.16 |
+| ASP.NET Core Identity (EntityFrameworkCore, UI) and Diagnostics | 6.0.11 | 10.0.16 |
+| Microsoft.NET.Test.Sdk | 17.1.0 | 18.13.0 |
+| NUnit | 3.13.3 | 4.6.1 |
+| NUnit3TestAdapter | 4.2.1 | 6.4.0 |
+| NUnit.Analyzers | 3.3.0 | 4.15.0 |
+| Moq | 4.18.3 | 4.20.72 |
+| coverlet.collector | 3.1.2 | 10.1.1 |
+
+Removed packages:
+
+- `Microsoft.AspNetCore.Identity` 2.2.0: obsolete, its types come with
+  `Microsoft.AspNetCore.Identity.EntityFrameworkCore`.
+- `Microsoft.AspNetCore.Mvc.Razor.RuntimeCompilation`: obsolete in .NET 10 and
+  never enabled in `Program.cs`.
+- `Microsoft.VisualStudio.Web.CodeGeneration.Design`: a scaffolding tool, not
+  used by the application.
+
+The Login and Register pages load their validation scripts from the
+application's own `wwwroot/lib`, because Identity UI 10 no longer provides them
+at the old path.
+
+### Refactoring
+
+- The controllers depend only on `IChatService`, `IHomeService`,
+  `IMessageService` and `IUserService`. They keep the request handling,
+  validation and HTTP responses; the queries are in the services.
+- All database calls are asynchronous. `EnsureCreated` ran synchronously in
+  the `ApplicationDbContext` constructor, so on every request. It now runs once,
+  asynchronously, when the application starts.
+- A new room and its owner's membership are saved together, so a failure can no
+  longer leave a room without members.
+- `TestDb` no longer blocks on asynchronous calls with `Wait()`.
+
+### Room membership
+
+- The room owner can add users who are not members and remove members. After a
+  change the room page shows the current member list.
+- The rules are in `UserService`, which returns a `MembershipResult`. It checks
+  the room, the owner and the selected user on every request, regardless of what
+  the page displays.
+- The owner is listed on the Remove page but cannot be removed, because that
+  would leave the room without anyone able to open and manage it.
+- Only members can post in a room. Otherwise a removed user could keep sending
+  messages from a page that is still open.
 
 ## Source
 
