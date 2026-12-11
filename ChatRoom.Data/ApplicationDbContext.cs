@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChatRoom.Data
@@ -11,14 +11,13 @@ namespace ChatRoom.Data
             : base(options)
         {
             this.seedDb = seedDb;
-            this.Database.EnsureCreated();
         }
 
-        public DbSet<ChatRoom> ChatRooms { get; set; }
+        public DbSet<ChatRoom> ChatRooms { get; set; } = null!;
 
-        public DbSet<Message> Messages { get; set; }
+        public DbSet<Message> Messages { get; set; } = null!;
 
-        public DbSet<ChatRoomUser> ChatRoomsUsers { get; set; }
+        public DbSet<ChatRoomUser> ChatRoomsUsers { get; set; } = null!;
 
         protected override void OnModelCreating(ModelBuilder builder)
         {

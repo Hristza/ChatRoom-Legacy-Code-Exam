@@ -1,0 +1,13 @@
+namespace ChatRoom.Services.Models.ChatRoom
+{
+    public class ChatRoomModel
+    {
+        public int Id { get; init; }
+
+        public string Name { get; init; }
+
+        public string OwnerId { get; init; }
+
+        public string Owner { get; init; }
+    }
+}

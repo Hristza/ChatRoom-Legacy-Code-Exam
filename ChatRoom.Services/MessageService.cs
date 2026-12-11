@@ -1,4 +1,3 @@
-﻿using System;
 using System.Threading.Tasks;
 
 using ChatRoom.Data;
@@ -13,6 +12,19 @@ namespace ChatRoom.Services
         public MessageService(ApplicationDbContext context)
         {
             this.dbContext = context;
+        }
+
+        public async Task SaveMessageAsync(int chatRoomId, string ownerId, string content)
+        {
+            Message message = new Message
+            {
+                Content = content,
+                ChatRoomId = chatRoomId,
+                OwnerId = ownerId,
+            };
+
+            this.dbContext.Messages.Add(message);
+            await this.dbContext.SaveChangesAsync();
         }
     }
 }
