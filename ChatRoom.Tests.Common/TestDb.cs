@@ -1,9 +1,8 @@
-﻿using System;
+using System;
 
 using ChatRoom.Data;
 
 using Microsoft.AspNetCore.Identity;
-using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace ChatRoom.Tests.Common
@@ -14,19 +13,19 @@ namespace ChatRoom.Tests.Common
 
         public TestDb()
         {
-            this.uniqueDbName = $"ChatRoom-TestDb-{DateTime.Now.Ticks}";
+            this.uniqueDbName = $"ChatRoom-TestDb-{Guid.NewGuid()}";
             this.SeedDatabase();
         }
 
-        public ChatUser GuestUser { get; private set; }
+        public ChatUser GuestUser { get; private set; } = null!;
 
-        public ChatUser GuestUserTwo { get; private set; }
+        public ChatUser GuestUserTwo { get; private set; } = null!;
 
-        public ChatUser UserMaria { get; private set; }
+        public ChatUser UserMaria { get; private set; } = null!;
 
-        public Data.ChatRoom LondonChatRoom { get; private set; }
+        public Data.ChatRoom LondonChatRoom { get; private set; } = null!;
 
-        public Data.ChatRoom UniChatRoom { get; private set; }
+        public Data.ChatRoom UniChatRoom { get; private set; } = null!;
 
         public ApplicationDbContext CreateDbContext()
         {
@@ -39,48 +38,12 @@ namespace ChatRoom.Tests.Common
 
         private void SeedDatabase()
         {
-            ApplicationDbContext dbContext = this.CreateDbContext();
-            UserStore<ChatUser> userStore = new UserStore<ChatUser>(dbContext);
-            PasswordHasher<ChatUser> hasher = new PasswordHasher<ChatUser>();
-            UpperInvariantLookupNormalizer normalizer = new UpperInvariantLookupNormalizer();
-            UserManager<ChatUser> userManager = new UserManager<ChatUser>(
-                userStore, null, hasher, null, null, normalizer, null, null, null);
+            using ApplicationDbContext dbContext = this.CreateDbContext();
 
-            // Create GuestUser
-            this.GuestUser = new ChatUser
-            {
-                UserName = $"guest{DateTime.Now.Ticks.ToString().Substring(10)}",
-                NormalizedUserName = $"guest{DateTime.Now.Ticks.ToString().Substring(10)}",
-                Email = "guest@mail.com",
-                NormalizedEmail = "guest@mail.com",
-            };
-            userManager
-                .CreateAsync(this.GuestUser, this.GuestUser.UserName)
-                .Wait();
-
-            // Create GuestUserTwo
-            this.GuestUserTwo = new ChatUser
-            {
-                UserName = $"guestTwo{DateTime.Now.Ticks.ToString().Substring(10)}",
-                NormalizedUserName = $"guesttwo{DateTime.Now.Ticks.ToString().Substring(10)}",
-                Email = "guestTwo@mail.com",
-                NormalizedEmail = "guesttwo@mail.com",
-            };
-            userManager
-                .CreateAsync(this.GuestUserTwo, this.GuestUserTwo.UserName)
-                .Wait();
-
-            // Create UserMaria
-            this.UserMaria = new ChatUser
-            {
-                UserName = $"Maria{DateTime.Now.Ticks.ToString().Substring(10)}",
-                NormalizedUserName = $"maria{DateTime.Now.Ticks.ToString().Substring(10)}",
-                Email = "maria@mail.com",
-                NormalizedEmail = "maria@mail.com",
-            };
-            userManager
-                .CreateAsync(this.UserMaria, this.UserMaria.UserName)
-                .Wait();
+            this.GuestUser = CreateUser("guest");
+            this.GuestUserTwo = CreateUser("guestTwo");
+            this.UserMaria = CreateUser("maria");
+            dbContext.AddRange(this.GuestUser, this.GuestUserTwo, this.UserMaria);
 
             // GuestUser has LondonChatRoom
             this.LondonChatRoom = new Data.ChatRoom
@@ -122,6 +85,21 @@ namespace ChatRoom.Tests.Common
             });
 
             dbContext.SaveChanges();
+        }
+
+        private static ChatUser CreateUser(string userName)
+        {
+            string email = $"{userName}@mail.com";
+            ChatUser user = new ChatUser
+            {
+                UserName = userName,
+                NormalizedUserName = userName.ToUpperInvariant(),
+                Email = email,
+                NormalizedEmail = email.ToUpperInvariant(),
+            };
+            user.PasswordHash = new PasswordHasher<ChatUser>().HashPassword(user, userName);
+
+            return user;
         }
     }
 }
