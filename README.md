@@ -5,7 +5,7 @@ membership and messages. This is my solution of the
 [ChatRoom Legacy Code Exam](docs/05.Working-with-Legacy-Code-Exam.docx).
 
 - **Name:** Hristofor Georgiev
-- **Class:** TODO
+- **Class:** 12 В
 
 ## Requirements
 
