@@ -1,7 +1,7 @@
-﻿using System.Linq;
-using System.Security.Claims;
+using System.Linq;
+using System.Threading.Tasks;
 
-using ChatRoom.Data;
+using ChatRoom.Services.Contracts;
 using ChatRoom.WebApp.Claims;
 using ChatRoom.WebApp.Models.Message;
 
@@ -14,15 +14,19 @@ namespace ChatRoom.WebApp.Controllers
     [Authorize]
     public class MessagesController : Controller
     {
-        private readonly ApplicationDbContext dbContext;
+        private readonly IChatService chatService;
+        private readonly IMessageService messageService;
 
-        public MessagesController(ApplicationDbContext context)
+        public MessagesController(
+            IChatService chatService,
+            IMessageService messageService)
         {
-            this.dbContext = context;
+            this.chatService = chatService;
+            this.messageService = messageService;
         }
 
         [HttpPost]
-        public IActionResult Create(int chatRoomId, MessageFormModel model)
+        public async Task<IActionResult> Create(int chatRoomId, MessageFormModel model)
         {
             if (!this.ModelState.IsValid)
             {
@@ -34,15 +38,18 @@ namespace ChatRoom.WebApp.Controllers
                 return this.RedirectToAction("Details", "ChatRoom", new { id = chatRoomId });
             }
 
-            Message message = new Message
+            if (!await this.chatService.ExistsAsync(chatRoomId))
             {
-                Content = model.NewMessage,
-                ChatRoomId = chatRoomId,
-                OwnerId = this.User.Id()
-            };
+                return this.NotFound();
+            }
 
-            this.dbContext.Messages.Add(message);
-            this.dbContext.SaveChanges();
+            // A removed member may still have the room page open.
+            if (!await this.chatService.IsMemberAsync(chatRoomId, this.User.Id()))
+            {
+                return this.Unauthorized();
+            }
+
+            await this.messageService.SaveMessageAsync(chatRoomId, this.User.Id(), model.NewMessage);
 
             return this.RedirectToAction("Details", "ChatRoom", new { id = chatRoomId });
         }
